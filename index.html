@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>Brew Plan Log</title>
 <link rel="preconnect" href="https://fonts.googleapis.com" />
-<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@800&family=DM+Sans:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet" />
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@800&family=DM+Sans:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;700&family=Space+Grotesk:wght@500;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet" />
 <style>
   :root {
     --bg: #1c2b54;
@@ -991,6 +991,7 @@
           <div class="row-actions">
             <button type="button" data-action="clone" data-id="${e.id}">複製配方</button>
             <button type="button" data-action="edit" data-id="${e.id}">編輯</button>
+            <button type="button" data-action="cards" data-id="${e.id}">生成圖卡</button>
             <button type="button" data-action="delete" data-id="${e.id}">刪除</button>
           </div>
         </td>
@@ -1005,8 +1006,317 @@
     const id = btn.dataset.id;
     if (btn.dataset.action === "clone") cloneEntry(id);
     if (btn.dataset.action === "edit") editEntry(id);
+    if (btn.dataset.action === "cards") generateRecipeCards(id);
     if (btn.dataset.action === "delete") deleteEntry(id);
   });
+
+  // --- Recipe card PNG generator (Instagram-style pour-by-pour cards) ---
+  const CARD_W = 1080;
+  const CARD_H = 1350;
+  const CARD_BG = "#f2ece1";
+  const CARD_INK = "#1a1814";
+  const CARD_MUTED = "#8a8275";
+  const CARD_ACCENTS = ["#6a4fd1", "#c8433a", "#1f5fb0", "#b9700f"];
+  const CARD_MARGIN = 70;
+
+  async function ensureCardFonts() {
+    const specs = [
+      "700 16px 'Space Grotesk'",
+      "500 16px 'Space Grotesk'",
+      "700 16px 'Space Mono'",
+      "400 16px 'Space Mono'",
+    ];
+    await Promise.all(specs.map((f) => document.fonts.load(f).catch(() => {})));
+  }
+
+  function newCardCanvas() {
+    const canvas = document.createElement("canvas");
+    canvas.width = CARD_W;
+    canvas.height = CARD_H;
+    const ctx = canvas.getContext("2d");
+    ctx.fillStyle = CARD_BG;
+    ctx.fillRect(0, 0, CARD_W, CARD_H);
+    ctx.textBaseline = "alphabetic";
+    return { canvas, ctx };
+  }
+
+  function roundRect(ctx, x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+  }
+
+  function drawLineLabel(ctx, text, x, y, align, font) {
+    ctx.font = font;
+    const w = ctx.measureText(text).width;
+    let drawX = x;
+    if (align === "center") drawX = x - w / 2;
+    if (align === "right") drawX = x - w;
+    ctx.fillStyle = CARD_BG;
+    ctx.fillRect(drawX - 12, y - 18, w + 24, 36);
+    ctx.fillStyle = CARD_INK;
+    ctx.textAlign = "left";
+    ctx.textBaseline = "middle";
+    ctx.fillText(text, drawX, y + 1);
+    ctx.textBaseline = "alphabetic";
+  }
+
+  function cardBrand(entry) {
+    return (entry.coffeeBrand || entry.coffeeName || "Brew Plan Log").toUpperCase();
+  }
+
+  function drawCardHeader(ctx, entry, pageIndex, totalPages) {
+    const y = 90;
+    const left = CARD_MARGIN;
+    const right = CARD_W - CARD_MARGIN;
+    ctx.strokeStyle = "rgba(26,24,20,0.35)";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(left, y);
+    ctx.lineTo(right, y);
+    ctx.stroke();
+    drawLineLabel(ctx, cardBrand(entry), left, y, "left", "700 20px 'Space Grotesk'");
+    drawLineLabel(ctx, "RECIPE", CARD_W / 2, y, "center", "700 20px 'Space Grotesk'");
+
+    const pillText = `${pageIndex}/${totalPages}`;
+    ctx.font = "700 20px 'Space Grotesk'";
+    const pw = ctx.measureText(pillText).width + 36;
+    ctx.fillStyle = "rgba(26,24,20,0.08)";
+    roundRect(ctx, right - pw, y - 24, pw, 48, 24);
+    ctx.fill();
+    ctx.fillStyle = CARD_INK;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(pillText, right - pw / 2, y + 1);
+    ctx.textAlign = "left";
+    ctx.textBaseline = "alphabetic";
+  }
+
+  function drawCardFooter(ctx, entry) {
+    const y = CARD_H - 90;
+    const left = CARD_MARGIN;
+    const right = CARD_W - CARD_MARGIN;
+    ctx.strokeStyle = "rgba(26,24,20,0.2)";
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(left, y);
+    ctx.lineTo(right, y);
+    ctx.stroke();
+    ctx.fillStyle = CARD_MUTED;
+    ctx.font = "500 20px 'Space Grotesk'";
+    ctx.textAlign = "left";
+    ctx.fillText(entry.brewDevice || entry.brewMethod || "", left, y + 38);
+    ctx.textAlign = "right";
+    ctx.fillText(entry.date || "", right, y + 38);
+    ctx.textAlign = "left";
+  }
+
+  function wrapText(ctx, text, x, y, maxWidth, lineHeight) {
+    const words = String(text).split(/\s+/);
+    let line = "";
+    let cy = y;
+    words.forEach((word) => {
+      const test = line ? line + " " + word : word;
+      if (line && ctx.measureText(test).width > maxWidth) {
+        ctx.fillText(line, x, cy);
+        line = word;
+        cy += lineHeight;
+      } else {
+        line = test;
+      }
+    });
+    if (line) ctx.fillText(line, x, cy);
+    return cy;
+  }
+
+  function drawIngredientsCard(entry, pageIndex, totalPages) {
+    const { canvas, ctx } = newCardCanvas();
+    drawCardHeader(ctx, entry, pageIndex, totalPages);
+
+    let y = 250;
+    ctx.fillStyle = CARD_MUTED;
+    ctx.font = "700 24px 'Space Grotesk'";
+    ctx.fillText("YOU NEED", CARD_MARGIN, y);
+    y += 70;
+
+    const rows = [
+      { value: entry.coffeeDose || "?", unit: "g", label: "coffee" },
+      { value: entry.grindSetting || "?", unit: "", label: entry.grinder || "grind setting" },
+      { value: entry.temperature || "?", unit: "°C", label: "water" },
+      {
+        value: entry.waterDose || "?",
+        unit: "ml",
+        label: `1:${entry.ratio || "?"}${entry.processing ? " · " + entry.processing : ""}`,
+      },
+    ];
+    rows.forEach((row) => {
+      ctx.fillStyle = CARD_INK;
+      ctx.font = "700 72px 'Space Mono'";
+      const valText = `${row.value}`;
+      ctx.fillText(valText, CARD_MARGIN, y + 58);
+      const vw = ctx.measureText(valText).width;
+      if (row.unit) {
+        ctx.font = "700 32px 'Space Grotesk'";
+        ctx.fillStyle = CARD_MUTED;
+        ctx.fillText(row.unit, CARD_MARGIN + vw + 14, y + 58);
+      }
+      ctx.font = "400 24px 'Space Grotesk'";
+      ctx.fillStyle = CARD_MUTED;
+      ctx.fillText(row.label, CARD_MARGIN, y + 100);
+      ctx.strokeStyle = "rgba(26,24,20,0.15)";
+      ctx.beginPath();
+      ctx.moveTo(CARD_MARGIN, y + 130);
+      ctx.lineTo(CARD_W - CARD_MARGIN, y + 130);
+      ctx.stroke();
+      y += 168;
+    });
+
+    drawCardFooter(ctx, entry);
+    return canvas;
+  }
+
+  function drawPourCard(entry, index, pageIndex, totalPages) {
+    const { canvas, ctx } = newCardCanvas();
+    drawCardHeader(ctx, entry, pageIndex, totalPages);
+
+    const pours = entry.pours;
+    const pour = pours[index];
+    const prevWater = index > 0 ? Number(pours[index - 1].water) || 0 : 0;
+    const water = Number(pour.water) || 0;
+    const isFirst = index === 0;
+    const isLast = index === pours.length - 1;
+    const suffix = isFirst ? " · BLOOM" : isLast ? " · FINISH" : "";
+
+    let y = 260;
+    ctx.fillStyle = CARD_MUTED;
+    ctx.font = "700 24px 'Space Grotesk'";
+    ctx.fillText(`POUR ${index + 1}${suffix}`, CARD_MARGIN, y);
+    y += 100;
+
+    const timeText =
+      pour.endSec !== null && pour.endSec !== undefined && pour.endSec !== pour.startSec
+        ? `${fmtTime(pour.startSec)}–${fmtTime(pour.endSec)}`
+        : fmtTime(pour.startSec);
+    ctx.fillStyle = CARD_INK;
+    ctx.font = "700 82px 'Space Mono'";
+    ctx.fillText(timeText, CARD_MARGIN, y + 60);
+
+    const amountText = isFirst ? `${water}ml` : `+${water - prevWater}ml`;
+    ctx.font = "700 60px 'Space Mono'";
+    ctx.fillStyle = CARD_ACCENTS[index % CARD_ACCENTS.length];
+    const aw = ctx.measureText(amountText).width;
+    ctx.fillText(amountText, CARD_W - CARD_MARGIN - aw, y + 50);
+
+    y += 160;
+    ctx.fillStyle = CARD_INK;
+    ctx.font = "700 38px 'Space Grotesk'";
+    wrapText(ctx, pour.note || "Pour", CARD_MARGIN, y, CARD_W - CARD_MARGIN * 2, 50);
+
+    drawCardFooter(ctx, entry);
+    return canvas;
+  }
+
+  function drawSummaryCard(entry, pageIndex, totalPages) {
+    const { canvas, ctx } = newCardCanvas();
+    drawCardHeader(ctx, entry, pageIndex, totalPages);
+
+    let y = 240;
+    ctx.fillStyle = CARD_MUTED;
+    ctx.font = "700 24px 'Space Grotesk'";
+    ctx.fillText("THE RECIPE", CARD_MARGIN, y);
+    y += 50;
+
+    ctx.fillStyle = CARD_INK;
+    ctx.font = "500 26px 'Space Mono'";
+    const line1 = `${entry.coffeeDose || "?"}g · ${[entry.grinder, entry.grindSetting].filter(Boolean).join(" ")} · ${entry.temperature || "?"}°C`;
+    const line2 = `1:${entry.ratio || "?"}${entry.processing ? " " + entry.processing : ""} = ${entry.waterDose || "?"}ml`;
+    ctx.fillText(line1, CARD_MARGIN, y);
+    y += 38;
+    ctx.fillText(line2, CARD_MARGIN, y);
+    y += 44;
+    ctx.strokeStyle = "rgba(26,24,20,0.2)";
+    ctx.beginPath();
+    ctx.moveTo(CARD_MARGIN, y);
+    ctx.lineTo(CARD_W - CARD_MARGIN, y);
+    ctx.stroke();
+    y += 50;
+
+    const pours = entry.pours;
+    const footerTop = CARD_H - 190;
+    const rowH = Math.max(70, Math.min(110, Math.floor((footerTop - y) / Math.max(pours.length, 1))));
+    pours.forEach((pour, i) => {
+      const prevWater = i > 0 ? Number(pours[i - 1].water) || 0 : 0;
+      const water = Number(pour.water) || 0;
+      const amountText = i === 0 ? `${water}ml` : `+${water - prevWater}ml`;
+      ctx.font = "700 42px 'Space Mono'";
+      ctx.fillStyle = CARD_INK;
+      ctx.fillText(fmtTime(pour.startSec), CARD_MARGIN, y + 40);
+      ctx.font = "700 30px 'Space Grotesk'";
+      ctx.fillStyle = CARD_ACCENTS[i % CARD_ACCENTS.length];
+      ctx.fillText(amountText, CARD_MARGIN + 250, y + 36);
+      if (pour.note) {
+        ctx.font = "400 22px 'Space Grotesk'";
+        ctx.fillStyle = CARD_MUTED;
+        ctx.fillText(pour.note, CARD_MARGIN + 480, y + 36);
+      }
+      ctx.strokeStyle = "rgba(26,24,20,0.12)";
+      ctx.beginPath();
+      ctx.moveTo(CARD_MARGIN, y + rowH - 16);
+      ctx.lineTo(CARD_W - CARD_MARGIN, y + rowH - 16);
+      ctx.stroke();
+      y += rowH;
+    });
+
+    ctx.fillStyle = CARD_INK;
+    ctx.font = "700 46px 'Space Grotesk'";
+    ctx.fillText("Enjoy.", CARD_MARGIN, Math.min(y + 56, footerTop - 10));
+
+    drawCardFooter(ctx, entry);
+    return canvas;
+  }
+
+  function canvasToDownload(canvas, filename) {
+    return new Promise((resolve) => {
+      canvas.toBlob((blob) => {
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = filename;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(url), 4000);
+        resolve();
+      }, "image/png");
+    });
+  }
+
+  async function generateRecipeCards(id) {
+    const entry = entries.find((x) => x.id === id);
+    if (!entry) return;
+    await ensureCardFonts();
+
+    const pours = entry.pours || [];
+    const totalPages = 1 + pours.length + (pours.length ? 1 : 0);
+    const baseName = `brew-${entry.date || "entry"}`;
+    let page = 1;
+
+    await canvasToDownload(drawIngredientsCard(entry, page, totalPages), `${baseName}-00-ingredients.png`);
+    page++;
+    await new Promise((r) => setTimeout(r, 150));
+
+    for (let i = 0; i < pours.length; i++) {
+      await canvasToDownload(drawPourCard(entry, i, page, totalPages), `${baseName}-${String(i + 1).padStart(2, "0")}-pour.png`);
+      page++;
+      await new Promise((r) => setTimeout(r, 150));
+    }
+
+    if (pours.length) {
+      await canvasToDownload(drawSummaryCard(entry, page, totalPages), `${baseName}-99-recipe.png`);
+    }
+  }
 
   // --- Export / Import ---
   document.getElementById("export-btn").addEventListener("click", () => {

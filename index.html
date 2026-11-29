@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>Brew Plan Log</title>
 <link rel="preconnect" href="https://fonts.googleapis.com" />
-<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@800&family=DM+Sans:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet" />
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@800&family=DM+Sans:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;700&family=Space+Grotesk:wght@500;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet" />
 <style>
   :root {
     --bg: #1c2b54;
@@ -456,6 +456,14 @@
         <label for="filter-coffee">依咖啡豆篩選<span class="en">Filter by Coffee</span></label>
         <select id="filter-coffee">
           <option value="">全部</option>
+        </select>
+      </div>
+      <div>
+        <label for="card-theme">圖卡風格<span class="en">Card Style</span></label>
+        <select id="card-theme">
+          <option value="navy">海軍藍 Navy</option>
+          <option value="ivory">象牙白 Ivory</option>
+          <option value="editorial">雜誌 Editorial</option>
         </select>
       </div>
       <div>
@@ -1013,20 +1021,68 @@
   // --- Recipe card PNG generator (Instagram-style pour-by-pour cards) ---
   const CARD_W = 1080;
   const CARD_H = 1350;
-  const CARD_BG = "#1c2b54"; // Chaos Out navy
-  const CARD_INK = "#f7f5f1"; // ivory
-  const CARD_MUTED = "#8b93a8"; // accent grey-blue
-  const CARD_ACCENTS = ["#c7d2e8"]; // highlight blue
+  // Chaos Out palette: navy #1c2b54, navy deep #142042, ivory #f7f5f1,
+  // grey-blue #8b93a8, highlight blue #c7d2e8.
+  const CARD_THEMES = {
+    navy: {
+      label: "海軍藍 Navy",
+      bg: "#1c2b54", ink: "#f7f5f1", muted: "#8b93a8", line: "199,210,232",
+      accents: ["#c7d2e8", "#f7f5f1"],
+      body: "'Space Grotesk', 'Noto Sans TC'", num: "'Space Mono', 'Noto Sans TC'",
+      serifHead: false, numScale: 1,
+    },
+    ivory: {
+      label: "象牙白 Ivory",
+      bg: "#f7f5f1", ink: "#1c2b54", muted: "#8b93a8", line: "28,43,84",
+      accents: ["#1c2b54", "#5b6fa8"],
+      body: "'Space Grotesk', 'Noto Sans TC'", num: "'Space Mono', 'Noto Sans TC'",
+      serifHead: false, numScale: 1,
+    },
+    editorial: {
+      label: "雜誌 Editorial",
+      bg: "#142042", ink: "#f7f5f1", muted: "#8b93a8", line: "199,210,232",
+      accents: ["#c7d2e8"],
+      body: "'DM Sans', 'Noto Sans TC'", num: "'DM Sans', 'Noto Sans TC'",
+      serifHead: true, numScale: 1.25,
+    },
+  };
+  let T = CARD_THEMES.navy;
+  let CARD_BG = T.bg;
+  let CARD_INK = T.ink;
+  let CARD_MUTED = T.muted;
+  let CARD_ACCENTS = T.accents;
+  function applyCardTheme(name) {
+    T = CARD_THEMES[name] || CARD_THEMES.navy;
+    CARD_BG = T.bg; CARD_INK = T.ink; CARD_MUTED = T.muted; CARD_ACCENTS = T.accents;
+  }
+  function cf(role, weight, size) {
+    const fam = role === "num" ? T.num : role === "head" ? (T.serifHead ? "'Playfair Display', serif" : T.body) : T.body;
+    const px = role === "num" ? Math.round(size * T.numScale) : size;
+    return `${weight} ${px}px ${fam}`;
+  }
+  function lineC(alpha) {
+    return `rgba(${T.line},${alpha})`;
+  }
+  function drawSectionHeading(ctx, text, x, y) {
+    if (T.serifHead) {
+      ctx.font = "800 48px 'Playfair Display', serif";
+      ctx.fillStyle = CARD_INK;
+      ctx.fillText(text, x, y);
+    } else {
+      ctx.font = cf("body", 700, 24);
+      ctx.fillStyle = CARD_MUTED;
+      ctx.fillText(text.toUpperCase(), x, y);
+    }
+  }
   const CARD_MARGIN = 70;
 
   async function ensureCardFonts() {
     const specs = [
       "800 16px 'Playfair Display'",
-      "700 16px 'DM Sans'",
-      "500 16px 'DM Sans'",
-      "400 16px 'DM Sans'",
-      "700 16px 'Noto Sans TC'",
-      "400 16px 'Noto Sans TC'",
+      "700 16px 'DM Sans'", "500 16px 'DM Sans'", "400 16px 'DM Sans'",
+      "700 16px 'Space Grotesk'", "500 16px 'Space Grotesk'",
+      "700 16px 'Space Mono'", "400 16px 'Space Mono'",
+      "700 16px 'Noto Sans TC'", "400 16px 'Noto Sans TC'",
     ];
     await Promise.all(specs.map((f) => document.fonts.load(f).catch(() => {})));
   }
@@ -1075,19 +1131,19 @@
     const y = 90;
     const left = CARD_MARGIN;
     const right = CARD_W - CARD_MARGIN;
-    ctx.strokeStyle = "rgba(199,210,232,0.35)";
+    ctx.strokeStyle = lineC(0.35);
     ctx.lineWidth = 1.5;
     ctx.beginPath();
     ctx.moveTo(left, y);
     ctx.lineTo(right, y);
     ctx.stroke();
-    drawLineLabel(ctx, cardBrand(entry), left, y, "left", "700 20px 'DM Sans', 'Noto Sans TC'");
-    drawLineLabel(ctx, "RECIPE", CARD_W / 2, y, "center", "700 20px 'DM Sans', 'Noto Sans TC'");
+    drawLineLabel(ctx, cardBrand(entry), left, y, "left", cf("body", 700, 20));
+    drawLineLabel(ctx, "RECIPE", CARD_W / 2, y, "center", cf("body", 700, 20));
 
     const pillText = `${pageIndex}/${totalPages}`;
-    ctx.font = "700 20px 'DM Sans', 'Noto Sans TC'";
+    ctx.font = cf("body", 700, 20);
     const pw = ctx.measureText(pillText).width + 36;
-    ctx.fillStyle = "rgba(199,210,232,0.08)";
+    ctx.fillStyle = lineC(0.08);
     roundRect(ctx, right - pw, y - 24, pw, 48, 24);
     ctx.fill();
     ctx.fillStyle = CARD_INK;
@@ -1102,14 +1158,14 @@
     const y = CARD_H - 90;
     const left = CARD_MARGIN;
     const right = CARD_W - CARD_MARGIN;
-    ctx.strokeStyle = "rgba(199,210,232,0.2)";
+    ctx.strokeStyle = lineC(0.2);
     ctx.lineWidth = 1;
     ctx.beginPath();
     ctx.moveTo(left, y);
     ctx.lineTo(right, y);
     ctx.stroke();
     ctx.fillStyle = CARD_MUTED;
-    ctx.font = "500 20px 'DM Sans', 'Noto Sans TC'";
+    ctx.font = cf("body", 500, 20);
     ctx.textAlign = "left";
     ctx.fillText(entry.brewDevice || entry.brewMethod || "", left, y + 38);
     ctx.textAlign = "right";
@@ -1141,9 +1197,7 @@
 
     let y = 250;
     ctx.fillStyle = CARD_MUTED;
-    ctx.font = "800 44px 'Playfair Display'";
-    ctx.fillStyle = CARD_INK;
-    ctx.fillText("You Need", CARD_MARGIN, y);
+    drawSectionHeading(ctx, "You Need", CARD_MARGIN, y);
     y += 70;
 
     const rows = [
@@ -1158,19 +1212,19 @@
     ];
     rows.forEach((row) => {
       ctx.fillStyle = CARD_INK;
-      ctx.font = "700 72px 'DM Sans', 'Noto Sans TC'";
+      ctx.font = cf("num", 700, 72);
       const valText = `${row.value}`;
       ctx.fillText(valText, CARD_MARGIN, y + 58);
       const vw = ctx.measureText(valText).width;
       if (row.unit) {
-        ctx.font = "700 32px 'DM Sans', 'Noto Sans TC'";
+        ctx.font = cf("body", 700, 32);
         ctx.fillStyle = CARD_MUTED;
         ctx.fillText(row.unit, CARD_MARGIN + vw + 14, y + 58);
       }
-      ctx.font = "400 24px 'DM Sans', 'Noto Sans TC'";
+      ctx.font = cf("body", 400, 24);
       ctx.fillStyle = CARD_MUTED;
       ctx.fillText(row.label, CARD_MARGIN, y + 100);
-      ctx.strokeStyle = "rgba(199,210,232,0.15)";
+      ctx.strokeStyle = lineC(0.15);
       ctx.beginPath();
       ctx.moveTo(CARD_MARGIN, y + 130);
       ctx.lineTo(CARD_W - CARD_MARGIN, y + 130);
@@ -1196,7 +1250,7 @@
 
     let y = 260;
     ctx.fillStyle = CARD_MUTED;
-    ctx.font = "700 24px 'DM Sans', 'Noto Sans TC'";
+    ctx.font = cf("body", 700, 24);
     ctx.fillText(`POUR ${index + 1}${suffix}`, CARD_MARGIN, y);
     y += 100;
 
@@ -1205,18 +1259,18 @@
         ? `${fmtTime(pour.startSec)}–${fmtTime(pour.endSec)}`
         : fmtTime(pour.startSec);
     ctx.fillStyle = CARD_INK;
-    ctx.font = "700 82px 'DM Sans', 'Noto Sans TC'";
+    ctx.font = cf("num", 700, 82);
     ctx.fillText(timeText, CARD_MARGIN, y + 60);
 
     const amountText = isFirst ? `${water}ml` : `+${water - prevWater}ml`;
-    ctx.font = "700 60px 'DM Sans', 'Noto Sans TC'";
+    ctx.font = cf("num", 700, 60);
     ctx.fillStyle = CARD_ACCENTS[index % CARD_ACCENTS.length];
     const aw = ctx.measureText(amountText).width;
     ctx.fillText(amountText, CARD_W - CARD_MARGIN - aw, y + 50);
 
     y += 160;
     ctx.fillStyle = CARD_INK;
-    ctx.font = "700 38px 'DM Sans', 'Noto Sans TC'";
+    ctx.font = cf("body", 700, 38);
     wrapText(ctx, pour.note || "Pour", CARD_MARGIN, y, CARD_W - CARD_MARGIN * 2, 50);
 
     drawCardFooter(ctx, entry);
@@ -1229,20 +1283,18 @@
 
     let y = 240;
     ctx.fillStyle = CARD_MUTED;
-    ctx.font = "800 44px 'Playfair Display'";
-    ctx.fillStyle = CARD_INK;
-    ctx.fillText("The Recipe", CARD_MARGIN, y);
-    y += 64;
+    drawSectionHeading(ctx, "The Recipe", CARD_MARGIN, y);
+    y += T.serifHead ? 76 : 50;
 
     ctx.fillStyle = CARD_INK;
-    ctx.font = "500 26px 'DM Sans', 'Noto Sans TC'";
+    ctx.font = cf("num", 500, 26);
     const line1 = `${entry.coffeeDose || "?"}g · ${[entry.grinder, entry.grindSetting].filter(Boolean).join(" ")} · ${entry.temperature || "?"}°C`;
     const line2 = `1:${entry.ratio || "?"}${entry.processing ? " " + entry.processing : ""} = ${entry.waterDose || "?"}ml`;
     ctx.fillText(line1, CARD_MARGIN, y);
     y += 38;
     ctx.fillText(line2, CARD_MARGIN, y);
     y += 44;
-    ctx.strokeStyle = "rgba(199,210,232,0.2)";
+    ctx.strokeStyle = lineC(0.2);
     ctx.beginPath();
     ctx.moveTo(CARD_MARGIN, y);
     ctx.lineTo(CARD_W - CARD_MARGIN, y);
@@ -1256,18 +1308,18 @@
       const prevWater = i > 0 ? Number(pours[i - 1].water) || 0 : 0;
       const water = Number(pour.water) || 0;
       const amountText = i === 0 ? `${water}ml` : `+${water - prevWater}ml`;
-      ctx.font = "700 42px 'DM Sans', 'Noto Sans TC'";
+      ctx.font = cf("num", 700, 42);
       ctx.fillStyle = CARD_INK;
       ctx.fillText(fmtTime(pour.startSec), CARD_MARGIN, y + 40);
-      ctx.font = "700 30px 'DM Sans', 'Noto Sans TC'";
+      ctx.font = cf("body", 700, 30);
       ctx.fillStyle = CARD_ACCENTS[i % CARD_ACCENTS.length];
       ctx.fillText(amountText, CARD_MARGIN + 250, y + 36);
       if (pour.note) {
-        ctx.font = "400 22px 'DM Sans', 'Noto Sans TC'";
+        ctx.font = cf("body", 400, 22);
         ctx.fillStyle = CARD_MUTED;
         ctx.fillText(pour.note, CARD_MARGIN + 480, y + 36);
       }
-      ctx.strokeStyle = "rgba(199,210,232,0.12)";
+      ctx.strokeStyle = lineC(0.12);
       ctx.beginPath();
       ctx.moveTo(CARD_MARGIN, y + rowH - 16);
       ctx.lineTo(CARD_W - CARD_MARGIN, y + rowH - 16);
@@ -1276,7 +1328,7 @@
     });
 
     ctx.fillStyle = CARD_INK;
-    ctx.font = "800 52px 'Playfair Display'";
+    ctx.font = T.serifHead ? "800 56px 'Playfair Display', serif" : cf("body", 700, 46);
     ctx.fillText("Enjoy.", CARD_MARGIN, Math.min(y + 56, footerTop - 10));
 
     drawCardFooter(ctx, entry);
@@ -1297,9 +1349,19 @@
     });
   }
 
+  const cardThemeSelect = document.getElementById("card-theme");
+  try {
+    const savedTheme = localStorage.getItem("brewPlanLog.cardTheme");
+    if (savedTheme && CARD_THEMES[savedTheme]) cardThemeSelect.value = savedTheme;
+  } catch (e) {}
+  cardThemeSelect.addEventListener("change", () => {
+    try { localStorage.setItem("brewPlanLog.cardTheme", cardThemeSelect.value); } catch (e) {}
+  });
+
   async function generateRecipeCards(id) {
     const entry = entries.find((x) => x.id === id);
     if (!entry) return;
+    applyCardTheme(cardThemeSelect.value);
     await ensureCardFonts();
 
     const pours = entry.pours || [];

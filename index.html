@@ -524,23 +524,6 @@
   }
 
   let entries = loadEntries();
-  // Entries logged through chat with Claude live in logs/logs.json in the repo.
-  // They are read-only on the site (clone them to tweak a recipe).
-  let repoEntries = [];
-  function allEntries() {
-    const repoIds = new Set(repoEntries.map((x) => x.id));
-    return repoEntries.concat(entries.filter((x) => !repoIds.has(x.id)));
-  }
-  async function loadRepoEntries() {
-    try {
-      const res = await fetch("logs/logs.json", { cache: "no-cache" });
-      if (!res.ok) return;
-      const data = await res.json();
-      if (Array.isArray(data)) repoEntries = data.filter((x) => x && x.id).map((x) => ({ ...x, source: "repo" }));
-    } catch (e) {
-      console.warn("logs/logs.json not loaded", e);
-    }
-  }
   let selectedMouthfeel = null;
   let currentRating = 0;
 
@@ -891,7 +874,7 @@
 
   // --- Clone / edit / delete from history ---
   function cloneEntry(id) {
-    const entry = allEntries().find((x) => x.id === id);
+    const entry = entries.find((x) => x.id === id);
     if (!entry) return;
     fillForm(entry);
     entryIdField.value = "";
@@ -902,7 +885,7 @@
   }
 
   function editEntry(id) {
-    const entry = allEntries().find((x) => x.id === id);
+    const entry = entries.find((x) => x.id === id);
     if (!entry) return;
     fillForm(entry);
     entryIdField.value = entry.id;
@@ -927,7 +910,7 @@
   // --- Filter & history rendering ---
   function renderFilterOptions() {
     const current = filterCoffeeSelect.value;
-    const names = Array.from(new Set(allEntries().map((e) => e.coffeeName).filter(Boolean))).sort();
+    const names = Array.from(new Set(entries.map((e) => e.coffeeName).filter(Boolean))).sort();
     filterCoffeeSelect.innerHTML = '<option value="">全部</option>' +
       names.map((n) => `<option value="${escapeHtml(n)}">${escapeHtml(n)}</option>`).join("");
     if (names.includes(current)) filterCoffeeSelect.value = current;
@@ -970,7 +953,7 @@
 
   function renderHistory() {
     const filter = filterCoffeeSelect.value;
-    let list = allEntries().slice().sort((a, b) => (a.date < b.date ? 1 : -1));
+    let list = entries.slice().sort((a, b) => (a.date < b.date ? 1 : -1));
     if (filter) list = list.filter((e) => e.coffeeName === filter);
 
     historyBody.innerHTML = "";
@@ -1006,7 +989,7 @@
 
       tr.innerHTML = `
         <td>${escapeHtml(e.date)}</td>
-        <td>${escapeHtml(coffeeLabel)}${e.id === bestId ? '<span class="badge">最佳</span>' : ""}${e.source === "repo" ? '<span class="badge">已存檔</span>' : ""}</td>
+        <td>${escapeHtml(coffeeLabel)}${e.id === bestId ? '<span class="badge">最佳</span>' : ""}</td>
         <td>${escapeHtml(recipeStr)}</td>
         <td>${escapeHtml(timeStr)}</td>
         <td>${escapeHtml(sensoryStr)}</td>
@@ -1015,9 +998,9 @@
         <td>
           <div class="row-actions">
             <button type="button" data-action="clone" data-id="${e.id}">複製配方</button>
-            ${e.source === "repo" ? "" : `<button type="button" data-action="edit" data-id="${e.id}">編輯</button>`}
+            <button type="button" data-action="edit" data-id="${e.id}">編輯</button>
             <button type="button" data-action="cards" data-id="${e.id}">生成圖卡</button>
-            ${e.source === "repo" ? "" : `<button type="button" data-action="delete" data-id="${e.id}">刪除</button>`}
+            <button type="button" data-action="delete" data-id="${e.id}">刪除</button>
           </div>
         </td>
       `;
@@ -1408,7 +1391,7 @@
   });
 
   async function generateRecipeCards(id) {
-    const entry = allEntries().find((x) => x.id === id);
+    const entry = entries.find((x) => x.id === id);
     if (!entry) return;
     applyCardTheme(cardThemeSelect.value);
     await ensureCardFonts();
@@ -1474,10 +1457,6 @@
   renderRating();
   renderFilterOptions();
   renderHistory();
-  loadRepoEntries().then(() => {
-    renderFilterOptions();
-    renderHistory();
-  });
 })();
 </script>
 </body>

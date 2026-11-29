@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>Brew Plan Log</title>
 <link rel="preconnect" href="https://fonts.googleapis.com" />
-<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@800&family=DM+Sans:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;700&family=Space+Grotesk:wght@500;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet" />
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@800&family=DM+Sans:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet" />
 <style>
   :root {
     --bg: #1c2b54;
@@ -1013,18 +1013,20 @@
   // --- Recipe card PNG generator (Instagram-style pour-by-pour cards) ---
   const CARD_W = 1080;
   const CARD_H = 1350;
-  const CARD_BG = "#f2ece1";
-  const CARD_INK = "#1a1814";
-  const CARD_MUTED = "#8a8275";
-  const CARD_ACCENTS = ["#6a4fd1", "#c8433a", "#1f5fb0", "#b9700f"];
+  const CARD_BG = "#1c2b54"; // Chaos Out navy
+  const CARD_INK = "#f7f5f1"; // ivory
+  const CARD_MUTED = "#8b93a8"; // accent grey-blue
+  const CARD_ACCENTS = ["#c7d2e8"]; // highlight blue
   const CARD_MARGIN = 70;
 
   async function ensureCardFonts() {
     const specs = [
-      "700 16px 'Space Grotesk'",
-      "500 16px 'Space Grotesk'",
-      "700 16px 'Space Mono'",
-      "400 16px 'Space Mono'",
+      "800 16px 'Playfair Display'",
+      "700 16px 'DM Sans'",
+      "500 16px 'DM Sans'",
+      "400 16px 'DM Sans'",
+      "700 16px 'Noto Sans TC'",
+      "400 16px 'Noto Sans TC'",
     ];
     await Promise.all(specs.map((f) => document.fonts.load(f).catch(() => {})));
   }
@@ -1073,19 +1075,19 @@
     const y = 90;
     const left = CARD_MARGIN;
     const right = CARD_W - CARD_MARGIN;
-    ctx.strokeStyle = "rgba(26,24,20,0.35)";
+    ctx.strokeStyle = "rgba(199,210,232,0.35)";
     ctx.lineWidth = 1.5;
     ctx.beginPath();
     ctx.moveTo(left, y);
     ctx.lineTo(right, y);
     ctx.stroke();
-    drawLineLabel(ctx, cardBrand(entry), left, y, "left", "700 20px 'Space Grotesk'");
-    drawLineLabel(ctx, "RECIPE", CARD_W / 2, y, "center", "700 20px 'Space Grotesk'");
+    drawLineLabel(ctx, cardBrand(entry), left, y, "left", "700 20px 'DM Sans', 'Noto Sans TC'");
+    drawLineLabel(ctx, "RECIPE", CARD_W / 2, y, "center", "700 20px 'DM Sans', 'Noto Sans TC'");
 
     const pillText = `${pageIndex}/${totalPages}`;
-    ctx.font = "700 20px 'Space Grotesk'";
+    ctx.font = "700 20px 'DM Sans', 'Noto Sans TC'";
     const pw = ctx.measureText(pillText).width + 36;
-    ctx.fillStyle = "rgba(26,24,20,0.08)";
+    ctx.fillStyle = "rgba(199,210,232,0.08)";
     roundRect(ctx, right - pw, y - 24, pw, 48, 24);
     ctx.fill();
     ctx.fillStyle = CARD_INK;
@@ -1100,14 +1102,14 @@
     const y = CARD_H - 90;
     const left = CARD_MARGIN;
     const right = CARD_W - CARD_MARGIN;
-    ctx.strokeStyle = "rgba(26,24,20,0.2)";
+    ctx.strokeStyle = "rgba(199,210,232,0.2)";
     ctx.lineWidth = 1;
     ctx.beginPath();
     ctx.moveTo(left, y);
     ctx.lineTo(right, y);
     ctx.stroke();
     ctx.fillStyle = CARD_MUTED;
-    ctx.font = "500 20px 'Space Grotesk'";
+    ctx.font = "500 20px 'DM Sans', 'Noto Sans TC'";
     ctx.textAlign = "left";
     ctx.fillText(entry.brewDevice || entry.brewMethod || "", left, y + 38);
     ctx.textAlign = "right";
@@ -1139,8 +1141,9 @@
 
     let y = 250;
     ctx.fillStyle = CARD_MUTED;
-    ctx.font = "700 24px 'Space Grotesk'";
-    ctx.fillText("YOU NEED", CARD_MARGIN, y);
+    ctx.font = "800 44px 'Playfair Display'";
+    ctx.fillStyle = CARD_INK;
+    ctx.fillText("You Need", CARD_MARGIN, y);
     y += 70;
 
     const rows = [
@@ -1155,19 +1158,19 @@
     ];
     rows.forEach((row) => {
       ctx.fillStyle = CARD_INK;
-      ctx.font = "700 72px 'Space Mono'";
+      ctx.font = "700 72px 'DM Sans', 'Noto Sans TC'";
       const valText = `${row.value}`;
       ctx.fillText(valText, CARD_MARGIN, y + 58);
       const vw = ctx.measureText(valText).width;
       if (row.unit) {
-        ctx.font = "700 32px 'Space Grotesk'";
+        ctx.font = "700 32px 'DM Sans', 'Noto Sans TC'";
         ctx.fillStyle = CARD_MUTED;
         ctx.fillText(row.unit, CARD_MARGIN + vw + 14, y + 58);
       }
-      ctx.font = "400 24px 'Space Grotesk'";
+      ctx.font = "400 24px 'DM Sans', 'Noto Sans TC'";
       ctx.fillStyle = CARD_MUTED;
       ctx.fillText(row.label, CARD_MARGIN, y + 100);
-      ctx.strokeStyle = "rgba(26,24,20,0.15)";
+      ctx.strokeStyle = "rgba(199,210,232,0.15)";
       ctx.beginPath();
       ctx.moveTo(CARD_MARGIN, y + 130);
       ctx.lineTo(CARD_W - CARD_MARGIN, y + 130);
@@ -1193,7 +1196,7 @@
 
     let y = 260;
     ctx.fillStyle = CARD_MUTED;
-    ctx.font = "700 24px 'Space Grotesk'";
+    ctx.font = "700 24px 'DM Sans', 'Noto Sans TC'";
     ctx.fillText(`POUR ${index + 1}${suffix}`, CARD_MARGIN, y);
     y += 100;
 
@@ -1202,18 +1205,18 @@
         ? `${fmtTime(pour.startSec)}–${fmtTime(pour.endSec)}`
         : fmtTime(pour.startSec);
     ctx.fillStyle = CARD_INK;
-    ctx.font = "700 82px 'Space Mono'";
+    ctx.font = "700 82px 'DM Sans', 'Noto Sans TC'";
     ctx.fillText(timeText, CARD_MARGIN, y + 60);
 
     const amountText = isFirst ? `${water}ml` : `+${water - prevWater}ml`;
-    ctx.font = "700 60px 'Space Mono'";
+    ctx.font = "700 60px 'DM Sans', 'Noto Sans TC'";
     ctx.fillStyle = CARD_ACCENTS[index % CARD_ACCENTS.length];
     const aw = ctx.measureText(amountText).width;
     ctx.fillText(amountText, CARD_W - CARD_MARGIN - aw, y + 50);
 
     y += 160;
     ctx.fillStyle = CARD_INK;
-    ctx.font = "700 38px 'Space Grotesk'";
+    ctx.font = "700 38px 'DM Sans', 'Noto Sans TC'";
     wrapText(ctx, pour.note || "Pour", CARD_MARGIN, y, CARD_W - CARD_MARGIN * 2, 50);
 
     drawCardFooter(ctx, entry);
@@ -1226,19 +1229,20 @@
 
     let y = 240;
     ctx.fillStyle = CARD_MUTED;
-    ctx.font = "700 24px 'Space Grotesk'";
-    ctx.fillText("THE RECIPE", CARD_MARGIN, y);
-    y += 50;
+    ctx.font = "800 44px 'Playfair Display'";
+    ctx.fillStyle = CARD_INK;
+    ctx.fillText("The Recipe", CARD_MARGIN, y);
+    y += 64;
 
     ctx.fillStyle = CARD_INK;
-    ctx.font = "500 26px 'Space Mono'";
+    ctx.font = "500 26px 'DM Sans', 'Noto Sans TC'";
     const line1 = `${entry.coffeeDose || "?"}g · ${[entry.grinder, entry.grindSetting].filter(Boolean).join(" ")} · ${entry.temperature || "?"}°C`;
     const line2 = `1:${entry.ratio || "?"}${entry.processing ? " " + entry.processing : ""} = ${entry.waterDose || "?"}ml`;
     ctx.fillText(line1, CARD_MARGIN, y);
     y += 38;
     ctx.fillText(line2, CARD_MARGIN, y);
     y += 44;
-    ctx.strokeStyle = "rgba(26,24,20,0.2)";
+    ctx.strokeStyle = "rgba(199,210,232,0.2)";
     ctx.beginPath();
     ctx.moveTo(CARD_MARGIN, y);
     ctx.lineTo(CARD_W - CARD_MARGIN, y);
@@ -1252,18 +1256,18 @@
       const prevWater = i > 0 ? Number(pours[i - 1].water) || 0 : 0;
       const water = Number(pour.water) || 0;
       const amountText = i === 0 ? `${water}ml` : `+${water - prevWater}ml`;
-      ctx.font = "700 42px 'Space Mono'";
+      ctx.font = "700 42px 'DM Sans', 'Noto Sans TC'";
       ctx.fillStyle = CARD_INK;
       ctx.fillText(fmtTime(pour.startSec), CARD_MARGIN, y + 40);
-      ctx.font = "700 30px 'Space Grotesk'";
+      ctx.font = "700 30px 'DM Sans', 'Noto Sans TC'";
       ctx.fillStyle = CARD_ACCENTS[i % CARD_ACCENTS.length];
       ctx.fillText(amountText, CARD_MARGIN + 250, y + 36);
       if (pour.note) {
-        ctx.font = "400 22px 'Space Grotesk'";
+        ctx.font = "400 22px 'DM Sans', 'Noto Sans TC'";
         ctx.fillStyle = CARD_MUTED;
         ctx.fillText(pour.note, CARD_MARGIN + 480, y + 36);
       }
-      ctx.strokeStyle = "rgba(26,24,20,0.12)";
+      ctx.strokeStyle = "rgba(199,210,232,0.12)";
       ctx.beginPath();
       ctx.moveTo(CARD_MARGIN, y + rowH - 16);
       ctx.lineTo(CARD_W - CARD_MARGIN, y + rowH - 16);
@@ -1272,7 +1276,7 @@
     });
 
     ctx.fillStyle = CARD_INK;
-    ctx.font = "700 46px 'Space Grotesk'";
+    ctx.font = "800 52px 'Playfair Display'";
     ctx.fillText("Enjoy.", CARD_MARGIN, Math.min(y + 56, footerTop - 10));
 
     drawCardFooter(ctx, entry);

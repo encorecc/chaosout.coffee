@@ -459,14 +459,6 @@
         </select>
       </div>
       <div>
-        <label for="card-theme">圖卡風格<span class="en">Card Style</span></label>
-        <select id="card-theme">
-          <option value="navy">海軍藍 Navy</option>
-          <option value="ivory">象牙白 Ivory</option>
-          <option value="editorial">雜誌 Editorial</option>
-        </select>
-      </div>
-      <div>
         <button type="button" id="export-btn">匯出 JSON</button>
       </div>
       <div>
@@ -1022,64 +1014,47 @@
   const CARD_W = 1080;
   const CARD_H = 1350;
   // Chaos Out palette: navy #1c2b54, navy deep #142042, ivory #f7f5f1,
-  // grey-blue #8b93a8, highlight blue #c7d2e8.
-  const CARD_THEMES = {
-    navy: {
-      label: "海軍藍 Navy",
-      bg: "#1c2b54", ink: "#f7f5f1", muted: "#8b93a8", line: "199,210,232",
-      accents: ["#c7d2e8", "#f7f5f1"],
-      body: "'Space Grotesk', 'Noto Sans TC'", num: "'Space Mono', 'Noto Sans TC'",
-      serifHead: false, numScale: 1,
-    },
-    ivory: {
-      label: "象牙白 Ivory",
-      bg: "#f7f5f1", ink: "#1c2b54", muted: "#8b93a8", line: "28,43,84",
-      accents: ["#1c2b54", "#5b6fa8"],
-      body: "'Space Grotesk', 'Noto Sans TC'", num: "'Space Mono', 'Noto Sans TC'",
-      serifHead: false, numScale: 1,
-    },
-    editorial: {
-      label: "雜誌 Editorial",
-      bg: "#142042", ink: "#f7f5f1", muted: "#8b93a8", line: "199,210,232",
-      accents: ["#c7d2e8"],
-      body: "'DM Sans', 'Noto Sans TC'", num: "'DM Sans', 'Noto Sans TC'",
-      serifHead: true, numScale: 1,
-    },
-  };
-  let T = CARD_THEMES.navy;
+  // grey-blue #8b93a8, highlight blue #c7d2e8. Each recipe gets the next
+  // colourway in order of its date, so consecutive recipes alternate.
+  const CARD_FONT_BODY = "'Space Grotesk', 'Noto Sans TC'";
+  const CARD_FONT_NUM = "'Space Mono', 'Noto Sans TC'";
+  const CARD_COLOURWAYS = [
+    { bg: "#1c2b54", ink: "#f7f5f1", muted: "#8b93a8", line: "199,210,232", accents: ["#c7d2e8", "#f7f5f1"] },
+    { bg: "#f7f5f1", ink: "#1c2b54", muted: "#8b93a8", line: "28,43,84", accents: ["#1c2b54", "#5b6fa8"] },
+    { bg: "#c7d2e8", ink: "#142042", muted: "#4f5d80", line: "20,32,66", accents: ["#142042", "#1c2b54"] },
+    { bg: "#142042", ink: "#c7d2e8", muted: "#8b93a8", line: "199,210,232", accents: ["#f7f5f1", "#c7d2e8"] },
+  ];
+  let T = CARD_COLOURWAYS[0];
   let CARD_BG = T.bg;
   let CARD_INK = T.ink;
   let CARD_MUTED = T.muted;
   let CARD_ACCENTS = T.accents;
-  function applyCardTheme(name) {
-    T = CARD_THEMES[name] || CARD_THEMES.navy;
+  function colourwayFor(entry) {
+    const ordered = entries
+      .slice()
+      .sort((x, y) => (x.date || "").localeCompare(y.date || "") || (x.createdAt || "").localeCompare(y.createdAt || ""));
+    const idx = Math.max(0, ordered.findIndex((x) => x.id === entry.id));
+    return CARD_COLOURWAYS[idx % CARD_COLOURWAYS.length];
+  }
+  function useColourway(cw) {
+    T = cw;
     CARD_BG = T.bg; CARD_INK = T.ink; CARD_MUTED = T.muted; CARD_ACCENTS = T.accents;
   }
   function cf(role, weight, size) {
-    const fam = role === "num" ? T.num : role === "head" ? (T.serifHead ? "'Playfair Display', serif" : T.body) : T.body;
-    const px = role === "num" ? Math.round(size * T.numScale) : size;
-    return `${weight} ${px}px ${fam}`;
+    return `${weight} ${size}px ${role === "num" ? CARD_FONT_NUM : CARD_FONT_BODY}`;
   }
   function lineC(alpha) {
     return `rgba(${T.line},${alpha})`;
   }
   function drawSectionHeading(ctx, text, x, y) {
-    if (T.serifHead) {
-      ctx.font = "800 64px 'Playfair Display', serif";
-      ctx.fillStyle = CARD_INK;
-      ctx.fillText(text, x, y);
-    } else {
-      ctx.font = cf("body", 700, 36);
-      ctx.fillStyle = CARD_MUTED;
-      ctx.fillText(text.toUpperCase(), x, y);
-    }
+    ctx.font = cf("body", 700, 36);
+    ctx.fillStyle = CARD_MUTED;
+    ctx.fillText(text.toUpperCase(), x, y);
   }
   const CARD_MARGIN = 70;
 
   async function ensureCardFonts() {
     const specs = [
-      "800 16px 'Playfair Display'",
-      "700 16px 'DM Sans'", "500 16px 'DM Sans'", "400 16px 'DM Sans'",
       "700 16px 'Space Grotesk'", "500 16px 'Space Grotesk'",
       "700 16px 'Space Mono'", "400 16px 'Space Mono'",
       "700 16px 'Noto Sans TC'", "400 16px 'Noto Sans TC'",
@@ -1307,7 +1282,7 @@
 
     let y = 260;
     drawSectionHeading(ctx, "The Recipe", CARD_MARGIN, y);
-    y += T.serifHead ? 80 : 64;
+    y += 64;
 
     ctx.fillStyle = CARD_INK;
     const line1 = `${entry.coffeeDose || "?"}g · ${[entry.grinder, entry.grindSetting].filter(Boolean).join(" ")} · ${entry.temperature || "?"}°C`;
@@ -1360,7 +1335,7 @@
     });
 
     ctx.fillStyle = CARD_INK;
-    ctx.font = T.serifHead ? "800 96px 'Playfair Display', serif" : cf("body", 700, 88);
+    ctx.font = cf("body", 700, 88);
     ctx.fillText("Enjoy.", CARD_MARGIN, Math.min(y + 120, CARD_H - 150));
 
     drawCardFooter(ctx, entry);
@@ -1381,19 +1356,15 @@
     });
   }
 
-  const cardThemeSelect = document.getElementById("card-theme");
-  try {
-    const savedTheme = localStorage.getItem("brewPlanLog.cardTheme");
-    if (savedTheme && CARD_THEMES[savedTheme]) cardThemeSelect.value = savedTheme;
-  } catch (e) {}
-  cardThemeSelect.addEventListener("change", () => {
-    try { localStorage.setItem("brewPlanLog.cardTheme", cardThemeSelect.value); } catch (e) {}
-  });
-
   async function generateRecipeCards(id) {
     const entry = entries.find((x) => x.id === id);
     if (!entry) return;
-    applyCardTheme(cardThemeSelect.value);
+    const colourway = colourwayFor(entry);
+    // Re-apply before every card so overlapping clicks can't mix colourways.
+    const draw = (fn) => {
+      useColourway(colourway);
+      return fn();
+    };
     await ensureCardFonts();
 
     const pours = entry.pours || [];
@@ -1401,18 +1372,18 @@
     const baseName = `brew-${entry.date || "entry"}`;
     let page = 1;
 
-    await canvasToDownload(drawIngredientsCard(entry, page, totalPages), `${baseName}-00-ingredients.png`);
+    await canvasToDownload(draw(() => drawIngredientsCard(entry, page, totalPages)), `${baseName}-00-ingredients.png`);
     page++;
     await new Promise((r) => setTimeout(r, 150));
 
     for (let i = 0; i < pours.length; i++) {
-      await canvasToDownload(drawPourCard(entry, i, page, totalPages), `${baseName}-${String(i + 1).padStart(2, "0")}-pour.png`);
+      await canvasToDownload(draw(() => drawPourCard(entry, i, page, totalPages)), `${baseName}-${String(i + 1).padStart(2, "0")}-pour.png`);
       page++;
       await new Promise((r) => setTimeout(r, 150));
     }
 
     if (pours.length) {
-      await canvasToDownload(drawSummaryCard(entry, page, totalPages), `${baseName}-99-recipe.png`);
+      await canvasToDownload(draw(() => drawSummaryCard(entry, page, totalPages)), `${baseName}-99-recipe.png`);
     }
   }
 

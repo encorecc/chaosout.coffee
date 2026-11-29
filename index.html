@@ -1060,7 +1060,7 @@
       bg: "#142042", ink: "#f7f5f1", muted: "#8b93a8", line: "199,210,232",
       accents: ["#c7d2e8"],
       body: "'DM Sans', 'Noto Sans TC'", num: "'DM Sans', 'Noto Sans TC'",
-      serifHead: true, numScale: 1.25,
+      serifHead: true, numScale: 1,
     },
   };
   let T = CARD_THEMES.navy;
@@ -1082,11 +1082,11 @@
   }
   function drawSectionHeading(ctx, text, x, y) {
     if (T.serifHead) {
-      ctx.font = "800 48px 'Playfair Display', serif";
+      ctx.font = "800 64px 'Playfair Display', serif";
       ctx.fillStyle = CARD_INK;
       ctx.fillText(text, x, y);
     } else {
-      ctx.font = cf("body", 700, 24);
+      ctx.font = cf("body", 700, 36);
       ctx.fillStyle = CARD_MUTED;
       ctx.fillText(text.toUpperCase(), x, y);
     }
@@ -1132,7 +1132,7 @@
     if (align === "center") drawX = x - w / 2;
     if (align === "right") drawX = x - w;
     ctx.fillStyle = CARD_BG;
-    ctx.fillRect(drawX - 12, y - 18, w + 24, 36);
+    ctx.fillRect(drawX - 16, y - 24, w + 32, 48);
     ctx.fillStyle = CARD_INK;
     ctx.textAlign = "left";
     ctx.textBaseline = "middle";
@@ -1145,77 +1145,89 @@
   }
 
   function drawCardHeader(ctx, entry, pageIndex, totalPages) {
-    const y = 90;
+    const y = 100;
     const left = CARD_MARGIN;
     const right = CARD_W - CARD_MARGIN;
     ctx.strokeStyle = lineC(0.35);
-    ctx.lineWidth = 1.5;
+    ctx.lineWidth = 2;
     ctx.beginPath();
     ctx.moveTo(left, y);
     ctx.lineTo(right, y);
     ctx.stroke();
-    drawLineLabel(ctx, cardBrand(entry), left, y, "left", cf("body", 700, 20));
-    drawLineLabel(ctx, "RECIPE", CARD_W / 2, y, "center", cf("body", 700, 20));
+    drawLineLabel(ctx, cardBrand(entry), left, y, "left", cf("body", 700, 30));
+    drawLineLabel(ctx, "RECIPE", CARD_W / 2, y, "center", cf("body", 700, 30));
 
     const pillText = `${pageIndex}/${totalPages}`;
-    ctx.font = cf("body", 700, 20);
-    const pw = ctx.measureText(pillText).width + 36;
-    ctx.fillStyle = lineC(0.08);
-    roundRect(ctx, right - pw, y - 24, pw, 48, 24);
+    ctx.font = cf("body", 700, 30);
+    const pw = ctx.measureText(pillText).width + 48;
+    ctx.fillStyle = CARD_BG;
+    ctx.fillRect(right - pw - 12, y - 34, pw + 12, 68);
+    ctx.fillStyle = lineC(0.14);
+    roundRect(ctx, right - pw, y - 32, pw, 64, 32);
     ctx.fill();
     ctx.fillStyle = CARD_INK;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.fillText(pillText, right - pw / 2, y + 1);
+    ctx.fillText(pillText, right - pw / 2, y + 2);
     ctx.textAlign = "left";
     ctx.textBaseline = "alphabetic";
   }
 
   function drawCardFooter(ctx, entry) {
-    const y = CARD_H - 90;
+    const y = CARD_H - 110;
     const left = CARD_MARGIN;
     const right = CARD_W - CARD_MARGIN;
-    ctx.strokeStyle = lineC(0.2);
-    ctx.lineWidth = 1;
+    ctx.strokeStyle = lineC(0.25);
+    ctx.lineWidth = 2;
     ctx.beginPath();
     ctx.moveTo(left, y);
     ctx.lineTo(right, y);
     ctx.stroke();
     ctx.fillStyle = CARD_MUTED;
-    ctx.font = cf("body", 500, 20);
+    ctx.font = cf("body", 500, 30);
     ctx.textAlign = "left";
-    ctx.fillText(entry.brewDevice || entry.brewMethod || "", left, y + 38);
+    ctx.fillText(entry.brewDevice || entry.brewMethod || "", left, y + 56);
     ctx.textAlign = "right";
-    ctx.fillText(entry.date || "", right, y + 38);
+    ctx.fillText(entry.date || "", right, y + 56);
     ctx.textAlign = "left";
   }
 
+  // Wraps on spaces, and inside long words / CJK text by character.
   function wrapText(ctx, text, x, y, maxWidth, lineHeight) {
-    const words = String(text).split(/\s+/);
+    const tokens = String(text).match(/[　-鿿＀-￯]|[^\s　-鿿＀-￯]+|\s+/g) || [];
     let line = "";
     let cy = y;
-    words.forEach((word) => {
-      const test = line ? line + " " + word : word;
-      if (line && ctx.measureText(test).width > maxWidth) {
-        ctx.fillText(line, x, cy);
-        line = word;
+    tokens.forEach((tok) => {
+      const test = line + tok;
+      if (line.trim() && ctx.measureText(test).width > maxWidth) {
+        ctx.fillText(line.trimEnd(), x, cy);
+        line = tok.trim() ? tok : "";
         cy += lineHeight;
       } else {
         line = test;
       }
     });
-    if (line) ctx.fillText(line, x, cy);
+    if (line.trim()) ctx.fillText(line.trimEnd(), x, cy);
     return cy;
+  }
+
+  // Sets the largest font (down to minSize) that fits text in maxWidth.
+  function fitFont(ctx, text, role, weight, size, minSize, maxWidth) {
+    let s = size;
+    ctx.font = cf(role, weight, s);
+    while (s > minSize && ctx.measureText(text).width > maxWidth) {
+      s -= 4;
+      ctx.font = cf(role, weight, s);
+    }
   }
 
   function drawIngredientsCard(entry, pageIndex, totalPages) {
     const { canvas, ctx } = newCardCanvas();
     drawCardHeader(ctx, entry, pageIndex, totalPages);
 
-    let y = 250;
-    ctx.fillStyle = CARD_MUTED;
+    let y = 260;
     drawSectionHeading(ctx, "You Need", CARD_MARGIN, y);
-    y += 70;
+    y += 40;
 
     const rows = [
       { value: entry.coffeeDose || "?", unit: "g", label: "coffee" },
@@ -1227,26 +1239,28 @@
         label: `1:${entry.ratio || "?"}${entry.processing ? " · " + entry.processing : ""}`,
       },
     ];
+    const contentW = CARD_W - CARD_MARGIN * 2;
     rows.forEach((row) => {
-      ctx.fillStyle = CARD_INK;
-      ctx.font = cf("num", 700, 72);
       const valText = `${row.value}`;
-      ctx.fillText(valText, CARD_MARGIN, y + 58);
+      ctx.fillStyle = CARD_INK;
+      fitFont(ctx, valText, "num", 700, 128, 64, contentW - 140);
+      ctx.fillText(valText, CARD_MARGIN, y + 120);
       const vw = ctx.measureText(valText).width;
       if (row.unit) {
-        ctx.font = cf("body", 700, 32);
+        ctx.font = cf("body", 700, 52);
         ctx.fillStyle = CARD_MUTED;
-        ctx.fillText(row.unit, CARD_MARGIN + vw + 14, y + 58);
+        ctx.fillText(row.unit, CARD_MARGIN + vw + 16, y + 120);
       }
-      ctx.font = cf("body", 400, 24);
+      ctx.font = cf("body", 500, 34);
       ctx.fillStyle = CARD_MUTED;
-      ctx.fillText(row.label, CARD_MARGIN, y + 100);
-      ctx.strokeStyle = lineC(0.15);
+      ctx.fillText(row.label, CARD_MARGIN, y + 172);
+      ctx.strokeStyle = lineC(0.18);
+      ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.moveTo(CARD_MARGIN, y + 130);
-      ctx.lineTo(CARD_W - CARD_MARGIN, y + 130);
+      ctx.moveTo(CARD_MARGIN, y + 205);
+      ctx.lineTo(CARD_W - CARD_MARGIN, y + 205);
       ctx.stroke();
-      y += 168;
+      y += 212;
     });
 
     drawCardFooter(ctx, entry);
@@ -1264,31 +1278,40 @@
     const isFirst = index === 0;
     const isLast = index === pours.length - 1;
     const suffix = isFirst ? " · BLOOM" : isLast ? " · FINISH" : "";
+    const contentW = CARD_W - CARD_MARGIN * 2;
 
-    let y = 260;
+    let y = 270;
     ctx.fillStyle = CARD_MUTED;
-    ctx.font = cf("body", 700, 24);
+    ctx.font = cf("body", 700, 36);
     ctx.fillText(`POUR ${index + 1}${suffix}`, CARD_MARGIN, y);
-    y += 100;
+    y += 40;
 
     const timeText =
       pour.endSec !== null && pour.endSec !== undefined && pour.endSec !== pour.startSec
         ? `${fmtTime(pour.startSec)}–${fmtTime(pour.endSec)}`
         : fmtTime(pour.startSec);
     ctx.fillStyle = CARD_INK;
-    ctx.font = cf("num", 700, 82);
-    ctx.fillText(timeText, CARD_MARGIN, y + 60);
+    fitFont(ctx, timeText, "num", 700, 150, 80, contentW);
+    ctx.fillText(timeText, CARD_MARGIN - 4, y + 140);
+    y += 190;
 
     const amountText = isFirst ? `${water}ml` : `+${water - prevWater}ml`;
-    ctx.font = cf("num", 700, 60);
     ctx.fillStyle = CARD_ACCENTS[index % CARD_ACCENTS.length];
-    const aw = ctx.measureText(amountText).width;
-    ctx.fillText(amountText, CARD_W - CARD_MARGIN - aw, y + 50);
+    fitFont(ctx, amountText, "num", 700, 150, 80, contentW);
+    ctx.fillText(amountText, CARD_MARGIN - 4, y + 140);
+    y += 190;
 
-    y += 160;
+    ctx.strokeStyle = lineC(0.25);
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(CARD_MARGIN, y);
+    ctx.lineTo(CARD_W - CARD_MARGIN, y);
+    ctx.stroke();
+    y += 90;
+
     ctx.fillStyle = CARD_INK;
-    ctx.font = cf("body", 700, 38);
-    wrapText(ctx, pour.note || "Pour", CARD_MARGIN, y, CARD_W - CARD_MARGIN * 2, 50);
+    ctx.font = cf("body", 700, 60);
+    wrapText(ctx, pour.note || "Pour", CARD_MARGIN, y, contentW, 78);
 
     drawCardFooter(ctx, entry);
     return canvas;
@@ -1297,56 +1320,65 @@
   function drawSummaryCard(entry, pageIndex, totalPages) {
     const { canvas, ctx } = newCardCanvas();
     drawCardHeader(ctx, entry, pageIndex, totalPages);
+    const contentW = CARD_W - CARD_MARGIN * 2;
 
-    let y = 240;
-    ctx.fillStyle = CARD_MUTED;
+    let y = 260;
     drawSectionHeading(ctx, "The Recipe", CARD_MARGIN, y);
-    y += T.serifHead ? 76 : 50;
+    y += T.serifHead ? 80 : 64;
 
     ctx.fillStyle = CARD_INK;
-    ctx.font = cf("num", 500, 26);
     const line1 = `${entry.coffeeDose || "?"}g · ${[entry.grinder, entry.grindSetting].filter(Boolean).join(" ")} · ${entry.temperature || "?"}°C`;
     const line2 = `1:${entry.ratio || "?"}${entry.processing ? " " + entry.processing : ""} = ${entry.waterDose || "?"}ml`;
+    fitFont(ctx, line1, "num", 500, 38, 26, contentW);
     ctx.fillText(line1, CARD_MARGIN, y);
-    y += 38;
+    y += 54;
+    fitFont(ctx, line2, "num", 500, 38, 26, contentW);
     ctx.fillText(line2, CARD_MARGIN, y);
-    y += 44;
-    ctx.strokeStyle = lineC(0.2);
+    y += 50;
+    ctx.strokeStyle = lineC(0.25);
+    ctx.lineWidth = 2;
     ctx.beginPath();
     ctx.moveTo(CARD_MARGIN, y);
     ctx.lineTo(CARD_W - CARD_MARGIN, y);
     ctx.stroke();
-    y += 50;
+    y += 30;
 
     const pours = entry.pours;
-    const footerTop = CARD_H - 190;
-    const rowH = Math.max(70, Math.min(110, Math.floor((footerTop - y) / Math.max(pours.length, 1))));
+    const footerTop = CARD_H - 230;
+    const rowH = Math.max(80, Math.min(130, Math.floor((footerTop - y) / Math.max(pours.length, 1))));
+    const big = rowH >= 110;
     pours.forEach((pour, i) => {
       const prevWater = i > 0 ? Number(pours[i - 1].water) || 0 : 0;
       const water = Number(pour.water) || 0;
       const amountText = i === 0 ? `${water}ml` : `+${water - prevWater}ml`;
-      ctx.font = cf("num", 700, 42);
+      const base = y + rowH / 2 + (big ? 20 : 14);
+      ctx.font = cf("num", 700, big ? 64 : 48);
       ctx.fillStyle = CARD_INK;
-      ctx.fillText(fmtTime(pour.startSec), CARD_MARGIN, y + 40);
-      ctx.font = cf("body", 700, 30);
+      ctx.fillText(fmtTime(pour.startSec), CARD_MARGIN, base);
+      ctx.font = cf("num", 700, big ? 52 : 40);
       ctx.fillStyle = CARD_ACCENTS[i % CARD_ACCENTS.length];
-      ctx.fillText(amountText, CARD_MARGIN + 250, y + 36);
+      ctx.fillText(amountText, CARD_MARGIN + (big ? 230 : 180), base);
       if (pour.note) {
-        ctx.font = cf("body", 400, 22);
+        const noteX = CARD_MARGIN + (big ? 560 : 470);
         ctx.fillStyle = CARD_MUTED;
-        ctx.fillText(pour.note, CARD_MARGIN + 480, y + 36);
+        const noteW = CARD_W - CARD_MARGIN - noteX;
+        fitFont(ctx, pour.note, "body", 500, big ? 32 : 28, 26, noteW);
+        let note = pour.note;
+        while (note.length > 1 && ctx.measureText(note).width > noteW) note = note.slice(0, -2) + "…";
+        ctx.fillText(note, noteX, base - 4);
       }
-      ctx.strokeStyle = lineC(0.12);
+      ctx.strokeStyle = lineC(0.15);
+      ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.moveTo(CARD_MARGIN, y + rowH - 16);
-      ctx.lineTo(CARD_W - CARD_MARGIN, y + rowH - 16);
+      ctx.moveTo(CARD_MARGIN, y + rowH);
+      ctx.lineTo(CARD_W - CARD_MARGIN, y + rowH);
       ctx.stroke();
       y += rowH;
     });
 
     ctx.fillStyle = CARD_INK;
-    ctx.font = T.serifHead ? "800 56px 'Playfair Display', serif" : cf("body", 700, 46);
-    ctx.fillText("Enjoy.", CARD_MARGIN, Math.min(y + 56, footerTop - 10));
+    ctx.font = T.serifHead ? "800 96px 'Playfair Display', serif" : cf("body", 700, 88);
+    ctx.fillText("Enjoy.", CARD_MARGIN, Math.min(y + 120, CARD_H - 150));
 
     drawCardFooter(ctx, entry);
     return canvas;
